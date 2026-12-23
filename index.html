@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý & Cập Nhật Đơn Giá Thị Trường /100g</title>
+    <style>
+      *{box-sizing:border-box;margin:0;padding:0}
+      body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;margin:0;background:#f0f4f8;padding:10px}
+      .container{max-width:1400px;margin:0 auto;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.08);overflow:hidden}
+      header{background:linear-gradient(135deg,#1e88e5,#1565c0);color:#fff;padding:18px;text-align:center}
+      header h1{font-size:20px;margin-bottom:4px}
+      header p{opacity:0.9;font-size:13px}
+      .status{padding:10px 15px;text-align:center;font-size:13px;font-weight:500}
+      .status.waiting{background:#fff8e1;color:#f57c00}
+      .status.success{background:#e8f5e9;color:#2e7d32}
+      .status.error{background:#ffebee;color:#c62828}
+      .controls{padding:15px;display:grid;gap:10px}
+      .api-box{display:flex;gap:8px}
+      .api-box input{flex:1;background:#f8fafc;font-size:13px;padding:10px}
+      select,input{padding:10px;border:1px solid #ddd;border-radius:8px;font-size:13px;width:100%}
+      .filter-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+      .btn-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:2px}
+      @media(max-width:768px){
+        .filter-grid{grid-template-columns:1fr}
+        .btn-row{grid-template-columns:1fr 1fr}
+      }
+      button{padding:11px 8px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity 0.2s}
+      button:active{opacity:0.8}
+      .btn-refresh{background:#27ae60;color:#fff}
+      .btn-save{background:#e67e22;color:#fff}
+      .btn-add{background:#00897b;color:#fff}
+      .btn-export{background:#2980b9;color:#fff}
+      .btn-prompt{background:#8e44ad;color:#fff}
+      .add-panel{display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-top:4px}
+      .add-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+      @media(max-width:768px){.add-grid{grid-template-columns:1fr 1fr}}
+      .table-wrap{overflow-x:auto;max-height:72vh}
+      table{width:100%;border-collapse:collapse;font-size:13px}
+      th,td{padding:8px 7px;text-align:left;border-bottom:1px solid #eee;white-space:nowrap}
+      th{background:#f8f9fa;font-weight:600;color:#333;position:sticky;top:0;z-index:2;box-shadow:0 1px 0 #ddd}
+      tr:hover{background:#f1f5f9}
+      .u-price{color:#e65100;font-weight:600}
+      .s-price{color:#1565c0;font-weight:600}
+      td input.cell-inp{width:85px;padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;background:#fff}
+      td input.cell-inp.price-inp{font-weight:600;color:#111;width:92px}
+      td input.cell-inp.imp-inp{background:#fffdf5}
+      td input.cell-inp.gram-inp{width:65px}
+      td input.cell-inp:focus{outline:none;border-color:#1e88e5;background:#eff6ff}
+      .act-btn{padding:4px 7px;font-size:12px;border-radius:5px;margin-right:3px}
+      .btn-web{background:#e0f2fe;color:#0369a1;text-decoration:none;display:inline-block;padding:4px 7px;border-radius:5px;font-size:12px;font-weight:600}
+      .btn-del{background:#fee2e2;color:#b91c1c}
+      .empty{text-align:center;padding:40px;color:#888}
+      textarea{width:100%;margin-top:4px;padding:10px;border:1px solid #ddd;border-radius:8px;display:none;font-size:13px;min-height:80px;background:#f8fafc}
+      .badge-time{font-size:11px;color:#64748b}
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>📊 Quản Lý & Cập Nhật Đơn Giá Thị Trường</h1>
+        <p>Đầy đủ 118 SP • Sửa trực tiếp Giá lẻ / Gram / Giá nhập • Tra cứu Web • Đồng bộ Google Sheet</p>
+      </header>
+      <div id="status" class="status waiting">⏳ Đang khởi tạo dữ liệu...</div>
+
+      <div class="controls">
+        <div class="api-box">
+          <input type="text" id="apiUrl" placeholder="🔗 Dán link Apps Script Web App tại đây (tự lưu trên máy)..." onchange="saveConfig()">
+        </div>
+
+        <div class="filter-grid">
+          <select id="filterSup" onchange="renderTable()">
+            <option value="">-- Tất cả siêu thị --</option>
+            <option>GO! Dĩ An</option>
+            <option>Co.opXtra Gigamall</option>
+            <option>Bách Hóa XANH</option>
+            <option>WinMart Landmark 81</option>
+            <option>Kingfoodmart</option>
+          </select>
+          <select id="filterCat" onchange="renderTable()">
+            <option value="">-- Tất cả danh mục --</option>
+            <option>Gạo</option>
+            <option>Bún tươi</option>
+            <option>Bún gạo khô</option>
+            <option>Bún gạo lứt</option>
+            <option>Phở khô</option>
+            <option>Hủ tiếu khô</option>
+            <option>Nui gạo/rau củ</option>
+            <option>Bánh tráng</option>
+            <option>Miến</option>
+          </select>
+          <select id="filterBrand" onchange="renderTable()">
+            <option value="">-- Tất cả thương hiệu --</option>
+          </select>
+        </div>
+
+        <input type="text" id="searchInput" placeholder="🔍 Tìm tên sản phẩm, thương hiệu hoặc NSX..." oninput="renderTable()">
+
+        <div class="btn-row">
+          <button class="btn-refresh" onclick="loadData()">🔄 Tải Từ Sheet</button>
+          <button class="btn-save" onclick="saveToSheet()">☁️ Lưu Online (Sheet)</button>
+          <button class="btn-add" onclick="toggleAddPanel()">➕ Thêm SP Mới</button>
+          <button class="btn-export" onclick="exportCSV()">📥 Xuất Excel</button>
+          <button class="btn-prompt" onclick="togglePrompt()">📋 Prompt Khảo Sát</button>
+        </div>
+
+        <div id="addPanel" class="add-panel">
+          <div class="add-grid">
+            <select id="newSup">
+              <option>GO! Dĩ An</option>
+              <option>Co.opXtra Gigamall</option>
+              <option>Bách Hóa XANH</option>
+              <option>WinMart Landmark 81</option>
+              <option>Kingfoodmart</option>
+            </select>
+            <select id="newCat">
+              <option>Bún gạo khô</option>
+              <option>Bún gạo lứt</option>
+              <option>Bún tươi</option>
+              <option>Phở khô</option>
+              <option>Hủ tiếu khô</option>
+              <option>Nui gạo/rau củ</option>
+              <option>Bánh tráng</option>
+              <option>Miến</option>
+              <option>Gạo</option>
+            </select>
+            <input type="text" id="newBrand" placeholder="Thương hiệu (vd: Safoco)">
+            <input type="text" id="newManu" placeholder="Nhà sản xuất">
+            <input type="text" id="newName" placeholder="Tên sản phẩm *">
+            <input type="number" id="newWeight" placeholder="Khối lượng (g) *">
+            <input type="number" id="newPrice" placeholder="Giá bán lẻ (đ) *">
+            <input type="number" id="newImp" placeholder="Giá nhập (nếu có)">
+          </div>
+          <button class="btn-refresh" style="width:100%" onclick="addNewProduct()">✅ Thêm Vào Danh Sách</button>
+        </div>
+
+        <textarea id="promptText">Khảo sát giá bán lẻ hiện tại tại siêu thị cho các mặt hàng: bún tươi, bún gạo khô, bún gạo lứt, phở khô, hủ tiếu khô, nui gạo/rau củ, bánh tráng. Xuất bảng gồm: Tên sản phẩm, Nhà sản xuất, Khối lượng (g), Giá bán lẻ, Đơn giá/100g, Giá nhập thật và Giá nhập/100g.</textarea>
+      </div>
+
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th>Tra cứu</th>
+              <th>Siêu thị</th>
+              <th>Danh mục</th>
+              <th>Thương hiệu</th>
+              <th>Tên SP</th>
+              <th>Gram</th>
+              <th>Giá lẻ (Sửa)</th>
+              <th>/100g</th>
+              <th>Giá nhập (Sửa)</th>
+              <th>Sỉ ước (70-80%)</th>
+              <th>Sỉ /100g</th>
+              <th>Cập nhật</th>
+              <th>Xóa</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr>
+              <td colspan="13" class="empty">Đang tải dữ liệu...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const APPS_SCRIPT_URL = "";
+
+      const LS_DATA_V9 = 'ql_gia_v9_data';
+      const LS_DATA_V8 = 'ql_gia_v8_data';
+      const LS_URL_V9  = 'ql_gia_v9_url';
+      const LS_URL_V8  = 'ql_gia_v8_url';
+
+      const defaultData = [
+        // GO! Dĩ An
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún tươi Safoco (dạng khô)",weight:300,price:20750,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún gạo",weight:400,price:22500,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún gạo Safoco (400g–500g)",weight:450,price:30250,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt Vina Bích Chi",weight:200,price:14100,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo Nàng Hương",weight:200,price:14250,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt huyết rồng",weight:200,price:19000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Meizan",manu:"Meizan CLV",name:"Bún tươi dạng khô",weight:300,price:20000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Duy Anh",manu:"Duy Anh Foods",name:"Bún gạo trắng xuất khẩu",weight:400,price:34500,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Phở khô",brand:"Duy Anh",manu:"Duy Anh Foods",name:"Bánh phở khô xuất khẩu",weight:400,price:34500,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Duy Anh",manu:"Duy Anh Foods",name:"Nui gạo / Bún gạo lứt rau củ (thanh long, dưa hấu)",weight:400,price:37500,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Phở khô",brand:"Duy Anh",manu:"Duy Anh Foods",name:"Phở gạo 3 trong 1 Duy Anh",weight:400,price:29900,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Vifon",manu:"Vifon",name:"Bún gạo khô",weight:300,price:22000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Phở khô",brand:"Vifon",manu:"Vifon",name:"Bánh phở khô Vifon",weight:500,price:32000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Bình Tây",manu:"Bình Tây",name:"Bún gạo",weight:300,price:22000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Phở khô",brand:"Bích Chi",manu:"Bích Chi",name:"Vina Phở",weight:200,price:14250,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Phở khô",brand:"Thiên Hương",manu:"Thiên Hương",name:"Phở khô Vị Hương",weight:500,price:24300,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui ống / Nui chữ rau củ",weight:200,price:12900,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui xoắn",weight:300,price:18550,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui ống lớn rau củ",weight:500,price:31700,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui tôm khô / Nui sao",weight:500,price:32500,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan CLV",name:"Nui chữ C cao cấp",weight:400,price:22900,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan CLV",name:"Nui ống dài / Nui rau củ",weight:375,price:27000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Nui gạo/rau củ",brand:"GO!",manu:"Central Retail (OEM)",name:"Nui rau củ dài GO!",weight:500,price:29000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Phở khô",brand:"GO!",manu:"Central Retail (OEM)",name:"Phở khô GO!",weight:500,price:32000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"GO!",manu:"Central Retail (OEM)",name:"Bún khô đặc biệt GO!",weight:500,price:35000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Việt San",manu:"Việt San",name:"Bún gạo khô / Bánh phở khô",weight:300,price:22000,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Bún gạo khô",brand:"Minh Dương",manu:"Minh Dương",name:"Bún gạo Minh Dương",weight:500,price:38700,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Hủ tiếu khô",brand:"Bích Chi",manu:"Bích Chi",name:"Phở khô / Hủ tiếu bột lọc",weight:400,price:25750,imp:null,updatedAt:""},
+        {sup:"GO! Dĩ An",cat:"Hủ tiếu khô",brand:"Bình Tây",manu:"Bình Tây",name:"Hủ tiếu khô / Phở khô / Nui gạo (Lá Bồ Đề)",weight:400,price:28500,imp:null,updatedAt:""},
+
+        // Co.opXtra Gigamall
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Co.op Select",manu:"Saigon Co.op",name:"Nui rau củ Co.op Select (200g)",weight:200,price:11900,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Co.op Select",manu:"Saigon Co.op",name:"Nui gạo ống dài Co.op Select (200g)",weight:200,price:12900,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Co.op Select",manu:"Saigon Co.op",name:"Bún khô Co.op Select (250g)",weight:250,price:15200,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bánh tráng",brand:"Co.op Select",manu:"Saigon Co.op",name:"Bánh tráng chả giò 22cm",weight:250,price:14900,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Co.op Select",manu:"Saigon Co.op",name:"Bún khô Co.op Select (400g)",weight:400,price:22000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Co.op Select",manu:"Saigon Co.op",name:"Nui gạo ống dài Co.op Select (400g)",weight:400,price:23500,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Co.op Select",manu:"Saigon Co.op",name:"Nui gạo chữ C Co.op Select (400g)",weight:400,price:25900,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Phở khô",brand:"Co.op Select",manu:"Saigon Co.op",name:"Bánh phở khô Co.op Select (500g)",weight:500,price:25000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Co.op Select",manu:"Saigon Co.op",name:"Nui rau củ Co.op Select (500g)",weight:500,price:27000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Co.op Select",manu:"Saigon Co.op",name:"Bún gạo Co.op Select (500g)",weight:500,price:27500,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Miến",brand:"Co.op Select",manu:"Saigon Co.op",name:"Miến đậu xanh Co.op Select (1kg)",weight:1000,price:109000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bánh tráng",brand:"Safoco",manu:"Safoco",name:"Bánh tráng Safoco 16cm",weight:200,price:13600,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui ống / Nui chữ rau củ Safoco",weight:200,price:12500,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún tươi Safoco dạng khô",weight:300,price:19000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui xoắn / Nui ống rau củ Safoco",weight:300,price:18000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui khô Safoco (bột gạo 64%)",weight:500,price:31900,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún gạo / Bánh phở khô / Hủ tiếu dai Safoco",weight:450,price:30750,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui ống lớn rau củ Safoco",weight:500,price:29000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bánh tráng",brand:"Mikiri",manu:"T&Z",name:"Bánh tráng vuông MIKI không nhúng nước",weight:105,price:14100,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bánh tráng",brand:"Mikiri",manu:"T&Z",name:"Bánh tráng tròn Mikiri không nhúng nước",weight:220,price:26700,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bánh tráng",brand:"Mikiri",manu:"T&Z",name:"Bánh tráng nướng ăn liền Mikiri",weight:130,price:29800,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Mikiri",manu:"T&Z",name:"Bún tươi sợi lớn / Bún xào Mikiri",weight:375,price:31450,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt Vina Bích Chi",weight:200,price:14000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt huyết rồng Bích Chi",weight:200,price:18000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt Bích Chi hữu cơ",weight:200,price:34200,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo Nàng Hương",weight:200,price:13500,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Phở khô",brand:"Bích Chi",manu:"Bích Chi",name:"Phở khô / Hủ tiếu bột lọc",weight:400,price:24000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Duy Anh",manu:"Duy Anh",name:"Phở gạo / Bún gạo trắng xuất khẩu",weight:400,price:30000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo lứt",brand:"Duy Anh",manu:"Duy Anh",name:"Nui gạo / Bún gạo lứt rau củ",weight:400,price:35000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Meizan",manu:"Meizan",name:"Bún tươi Meizan dạng khô",weight:300,price:18000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui chữ C / Nui ống cao cấp Meizan",weight:400,price:21800,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Miến",brand:"Minh Dương",manu:"Minh Dương",name:"Miến dong Minh Dương (200g)",weight:200,price:26800,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Minh Dương",manu:"Minh Dương",name:"Bún gạo Minh Dương (500g)",weight:500,price:38000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Miến",brand:"Minh Dương",manu:"Minh Dương",name:"Miến dong Minh Dương (500g)",weight:500,price:58200,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Phở khô",brand:"Thiên Hương",manu:"Thiên Hương",name:"Phở khô Vị Hương",weight:500,price:25300,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Việt San",manu:"Việt San",name:"Bún gạo khô / Bánh phở khô / Miến dong Việt San",weight:300,price:22000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Phở khô",brand:"Vifon",manu:"Vifon",name:"Bánh phở khô / Bún gạo khô Vifon",weight:400,price:22000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Hủ tiếu khô",brand:"Bình Tây",manu:"Bình Tây",name:"Hủ tiếu khô / Phở khô / Nui gạo (Lá Bồ Đề)",weight:400,price:28500,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Nuffam",manu:"Nuffam",name:"Bún tươi khô sợi nhỏ Nuffam",weight:300,price:23200,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún gạo khô",brand:"Wai Wai",manu:"Wai Wai (Thái Lan)",name:"Bún khô Wai Wai",weight:500,price:33200,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún tươi",brand:"Ba Khánh",manu:"Ba Khánh",name:"Bún tươi, bánh phở tươi",weight:750,price:14000,imp:null,updatedAt:""},
+        {sup:"Co.opXtra Gigamall",cat:"Bún tươi",brand:"Sáu Thạnh",manu:"Sáu Thạnh",name:"Hủ tiếu tươi / Bún bò Huế / Bánh canh tươi",weight:375,price:10950,imp:null,updatedAt:""},
+
+        // Bách Hóa XANH
+        {sup:"Bách Hóa XANH",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui chữ C Safoco",weight:60,price:6000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún tươi dạng khô Safoco",weight:300,price:21500,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui gạo ống lớn / Nui ống lớn Safoco",weight:400,price:32000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún gạo / Nui rau củ Safoco gói lớn",weight:500,price:33500,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt huyết rồng",weight:200,price:12000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún gạo khô",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo Nàng Hương",weight:200,price:13500,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Nui gạo/rau củ",brand:"Bích Chi",manu:"Bích Chi",name:"Nui xoắn / Nui khô Bích Chi",weight:300,price:14000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún gạo khô",brand:"Meizan",manu:"Meizan",name:"Bún tươi Meizan dạng khô",weight:300,price:21500,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui chữ C / Nui ống cao cấp Meizan",weight:300,price:24250,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bánh tráng",brand:"Mikiri",manu:"T&Z",name:"Bánh tráng gạo Mikiri",weight:200,price:29000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bánh tráng",brand:"Tân Nhiên",manu:"Tân Nhiên",name:"Bánh tráng siêu mỏng Tân Nhiên",weight:120,price:12600,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bánh tráng",brand:"Tân Nhiên",manu:"Tân Nhiên",name:"Bánh tráng chả giò 16cm Tân Nhiên",weight:300,price:25000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún tươi",brand:"Mekong River",manu:"Mekong River",name:"Bún tươi dạng khô củ nghệ",weight:300,price:31000,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún gạo khô",brand:"Bà Bảy / Việt San / Lotus",manu:"Nhiều NSX",name:"Bún khô / Nui rau củ / Nui sao các loại",weight:350,price:21250,imp:null,updatedAt:""},
+        {sup:"Bách Hóa XANH",cat:"Bún tươi",brand:"Bách Hóa XANH",manu:"BHX",name:"Bún tươi đóng gói",weight:500,price:9600,imp:null,updatedAt:""},
+
+        // WinMart Landmark 81
+        {sup:"WinMart Landmark 81",cat:"Bún tươi",brand:"Ngọc Nương",manu:"Masan",name:"Bún tươi đóng gói",weight:500,price:12500,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bánh tráng",brand:"WinMart Good",manu:"WinMart",name:"Bánh tráng cuốn",weight:300,price:21000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bún gạo khô",brand:"Safoco",manu:"Safoco",name:"Bún khô Safoco",weight:400,price:30300,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui ống dài / Nui chữ C",weight:400,price:29500,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Nui gạo/rau củ",brand:"Safoco",manu:"Safoco",name:"Nui rau củ xoắn",weight:300,price:24500,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bánh tráng",brand:"Safoco",manu:"Safoco",name:"Bánh tráng 22cm",weight:300,price:26000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui rau củ cao cấp",weight:350,price:31000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui ống lớn / Nui sò",weight:400,price:29000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Phở khô",brand:"Vifon",manu:"Vifon",name:"Phở khô Vifon",weight:500,price:34000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Phở khô",brand:"Bích Chi",manu:"Bích Chi",name:"Phở khô / Hủ tiếu khô",weight:400,price:28500,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bún gạo lứt",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo lứt / Bích Chi (200g)",weight:200,price:14100,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bánh tráng",brand:"Mikiri",manu:"T&Z",name:"Bánh tráng không nhúng nước",weight:250,price:24000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bún gạo lứt",brand:"Duy Anh",manu:"Duy Anh",name:"Bún gạo lứt / Bún thanh long",weight:300,price:32000,imp:null,updatedAt:""},
+        {sup:"WinMart Landmark 81",cat:"Bánh tráng",brand:"Bích Chi",manu:"Bích Chi",name:"Bánh tráng gạo lứt hữu cơ",weight:200,price:26500,imp:null,updatedAt:""},
+
+        // Kingfoodmart
+        {sup:"Kingfoodmart",cat:"Bún gạo lứt",brand:"Nuffam",manu:"Nuffam",name:"Bún khô gạo lứt Nufami",weight:200,price:17000,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Nui gạo/rau củ",brand:"Nuffam",manu:"Nuffam",name:"Nui gạo lứt Nuffam",weight:210,price:21500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Nui gạo/rau củ",brand:"Nuffam",manu:"Nuffam",name:"Nui rau củ Nufami",weight:350,price:19000,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún tươi",brand:"Nuffam",manu:"Nuffam",name:"Bún tươi khô Nufam",weight:400,price:19000,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui chữ C cao cấp Meizan (200g)",weight:200,price:16500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo khô",brand:"Meizan",manu:"Meizan",name:"Bún tươi Meizan dạng khô",weight:300,price:21000,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui gạo ống dài Meizan (400g)",weight:400,price:28500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Nui gạo/rau củ",brand:"Meizan",manu:"Meizan",name:"Nui cao cấp chữ C Meizan (400g)",weight:400,price:32000,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo khô",brand:"Bích Chi",manu:"Bích Chi",name:"Bún gạo Nàng Hương / Phở khô Vina",weight:200,price:13500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo khô",brand:"Sa Giang",manu:"Sa Giang",name:"Bún gạo Sa Giang Sa Đéc",weight:400,price:29500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo khô",brand:"Jimmy Food",manu:"Jimmy Food",name:"Bún gạo Jimmy",weight:250,price:23500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo lứt",brand:"Jimmy Food",manu:"Jimmy Food",name:"Bún gạo lứt Jimmy Food",weight:250,price:33900,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Phở khô",brand:"Bún An",manu:"Bún An",name:"Bánh phở gạo trắng Bún An",weight:500,price:36300,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo lứt",brand:"Bún An",manu:"Bún An",name:"Bánh phở gạo lứt tím Bún An",weight:500,price:39100,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún gạo lứt",brand:"Hapinut / Hennut / Mekong River",manu:"Nhiều NSX",name:"Bún lứt Đại Lộc / Hennut / Mekong River",weight:250,price:32500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún tươi",brand:"Mikiri",manu:"T&Z",name:"Bún tươi sợi lớn Mikiri",weight:400,price:28500,imp:null,updatedAt:""},
+        {sup:"Kingfoodmart",cat:"Bún tươi",brand:"Mikiri",manu:"T&Z",name:"Bún xào Mikiri",weight:350,price:29000,imp:null,updatedAt:""}
+      ];
+
+      let allData = [];
+
+      function getApiUrl() {
+        const input = document.getElementById('apiUrl');
+        return (input ? input.value : APPS_SCRIPT_URL).trim();
+      }
+
+      function saveConfig() {
+        const url = getApiUrl();
+        try {
+          localStorage.setItem(LS_URL_V9, url);
+          localStorage.setItem(LS_URL_V8, url);
+        } catch (e) {}
+      }
+
+      function saveLocalData() {
+        try {
+          const serialized = JSON.stringify(allData);
+          localStorage.setItem(LS_DATA_V9, serialized);
+          localStorage.setItem(LS_DATA_V8, serialized);
+        } catch (e) {}
+      }
+
+      function normalizeItem(item) {
+        return {
+          sup: String(item?.sup ?? ''),
+          cat: String(item?.cat ?? ''),
+          brand: String(item?.brand ?? ''),
+          manu: String(item?.manu ?? ''),
+          name: String(item?.name ?? ''),
+          weight: Number(item?.weight) || 0,
+          price: Number(item?.price) || 0,
+          imp: item?.imp === '' || item?.imp === null || item?.imp === undefined ? null : Number(item.imp),
+          updatedAt: String(item?.updatedAt ?? '')
+        };
+      }
+
+      function loadLocalFallback() {
+        for (const key of [LS_DATA_V9, LS_DATA_V8]) {
+          try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(saved) && saved.length > 0) {
+              return saved.map(normalizeItem);
+            }
+          } catch (e) {}
+        }
+        return defaultData.map(normalizeItem);
+      }
+
+      function setStatus(text, type = 'waiting') {
+        const el = document.getElementById('status');
+        if (!el) return;
+        el.className = 'status ' + type;
+        el.textContent = text;
+      }
+
+      function formatNumber(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num) || (num === 0 && n !== 0)) return '—';
+        return Math.round(num).toLocaleString('vi-VN') + 'đ';
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getNowStr() {
+        const d = new Date();
+        const date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+        const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        return `${date} ${time}`;
+      }
+
+      function initBrands() {
+        const sel = document.getElementById('filterBrand');
+        if (!sel) return;
+        const current = sel.value;
+        const brands = [...new Set(allData.map(p => p.brand).filter(Boolean))]
+          .sort((a, b) => a.localeCompare(b, 'vi'));
+
+        sel.innerHTML = '<option value="">-- Tất cả thương hiệu --</option>';
+        for (const b of brands) {
+          const opt = document.createElement('option');
+          opt.value = b;
+          opt.textContent = b;
+          sel.appendChild(opt);
+        }
+        sel.value = brands.includes(current) ? current : '';
+      }
+
+      function buildSearchUrl(sup, name, brand) {
+        const q = encodeURIComponent(`${name} ${brand}`.trim());
+        if (sup.includes('Bách Hóa XANH')) return `https://www.bachhoaxanh.com/tim-kiem?key=${q}`;
+        if (sup.includes('WinMart')) return `https://winmart.vn/search/${q}`;
+        if (sup.includes('Co.op')) return `https://cooponline.vn/?s=${q}&post_type=product`;
+        if (sup.includes('Kingfoodmart')) return `https://kingfoodmart.com/tim-kiem?q=${q}`;
+        return `https://www.google.com/search?q=${encodeURIComponent(`${sup} giá ${name}`)}`;
+      }
+
+      async function loadData() {
+        const url = getApiUrl();
+        if (!url) {
+          allData = loadLocalFallback();
+          initBrands();
+          renderTable();
+          setStatus(`📱 Đang dùng dữ liệu có sẵn (${allData.length} SP) — Dán link Apps Script để đồng bộ Online`, 'waiting');
+          return;
+        }
+
+        setStatus('⏳ Đang tải dữ liệu mới nhất từ Google Sheet...', 'waiting');
+        try {
+          const sep = url.includes('?') ? '&' : '?';
+          const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`Lỗi HTTP ${res.status}`);
+
+          const payload = await res.json();
+          const items = Array.isArray(payload) ? payload : payload?.items;
+          if (!Array.isArray(items)) throw new Error('Dữ liệu trả về không hợp lệ');
+
+          if (items.length === 0) {
+            allData = loadLocalFallback();
+            setStatus(`⚠️ Sheet "Gia" đang trống — Đã nạp ${allData.length} SP (Bấm "Lưu Online" để đẩy lên Sheet)`, 'waiting');
+          } else {
+            allData = items.map(normalizeItem);
+            saveLocalData();
+            setStatus(`✅ Đã tải ${allData.length} sản phẩm từ Google Sheet lúc ${new Date().toLocaleTimeString('vi-VN')}`, 'success');
+          }
+          initBrands();
+          renderTable();
+        } catch (err) {
+          console.error(err);
+          allData = loadLocalFallback();
+          initBrands();
+          renderTable();
+          setStatus(`❌ Lỗi kết nối Google Sheet (Dùng tạm ${allData.length} SP trên máy)`, 'error');
+        }
+      }
+
+      async function saveToSheet() {
+        const url = getApiUrl();
+        if (!url) {
+          setStatus('❌ Vui lòng dán link Apps Script Web App vào ô trên cùng trước khi lưu!', 'error');
+          return;
+        }
+
+        saveConfig();
+        saveLocalData();
+        setStatus('⏳ Đang đồng bộ toàn bộ bảng giá lên Google Sheet...', 'waiting');
+
+        const body = JSON.stringify({ items: allData });
+
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body
+          });
+          if (!res.ok) throw new Error(`Lỗi HTTP ${res.status}`);
+
+          const text = await res.text();
+          let result = null;
+          try {
+            result = JSON.parse(text);
+          } catch (_) {
+            result = { status: 'success', count: allData.length };
+          }
+
+          if (result.status === 'error') {
+            throw new Error(result.message || 'Apps Script báo lỗi');
+          }
+
+          setStatus(`✅ Đã lưu Online thành công ${result.count ?? allData.length} sản phẩm lúc ${new Date().toLocaleTimeString('vi-VN')}`, 'success');
+        } catch (err) {
+          try {
+            await fetch(url, { method: 'POST', mode: 'no-cors', body });
+            setStatus(`⚠️ Đã gửi dữ liệu — Hãy bấm "Tải Từ Sheet" để kiểm tra xác nhận`, 'waiting');
+          } catch (e2) {
+            console.error(err, e2);
+            setStatus(`❌ Lỗi khi lưu lên Sheet: ${err.message}`, 'error');
+          }
+        }
+      }
+
+      function updateField(index, field, value) {
+        const item = allData[index];
+        if (!item) return;
+
+        if (field === 'imp') {
+          const trimmed = String(value ?? '').trim();
+          const num = Number(trimmed);
+          item.imp = trimmed === '' || !Number.isFinite(num) ? null : num;
+        } else if (field === 'weight' || field === 'price') {
+          const num = Number(value);
+          if (Number.isFinite(num) && num >= 0) item[field] = num;
+        }
+
+        item.updatedAt = getNowStr();
+        saveLocalData();
+        renderTable();
+        setStatus(`💾 Đã sửa tạm trên máy (${item.updatedAt}) — Bấm "☁️ Lưu Online (Sheet)" để đồng bộ`, 'waiting');
+      }
+
+      function deleteRow(index) {
+        const item = allData[index];
+        if (!item) return;
+        if (!confirm(`Xóa sản phẩm "${item.name}"?`)) return;
+
+        allData.splice(index, 1);
+        saveLocalData();
+        initBrands();
+        renderTable();
+        setStatus('🗑️ Đã xóa dòng — Bấm "☁️ Lưu Online (Sheet)" để cập nhật lên Sheet', 'waiting');
+      }
+
+      function toggleAddPanel() {
+        const panel = document.getElementById('addPanel');
+        if (!panel) return;
+        panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+      }
+
+      function addNewProduct() {
+        const name = document.getElementById('newName').value.trim();
+        const weight = Number(document.getElementById('newWeight').value);
+        const price = Number(document.getElementById('newPrice').value);
+        const impRaw = document.getElementById('newImp').value.trim();
+
+        if (!name || !Number.isFinite(weight) || weight <= 0 || !Number.isFinite(price) || price <= 0) {
+          alert('Vui lòng nhập đủ: Tên sản phẩm, Khối lượng (g) > 0 và Giá bán lẻ > 0!');
+          return;
+        }
+
+        allData.unshift(normalizeItem({
+          sup: document.getElementById('newSup').value,
+          cat: document.getElementById('newCat').value,
+          brand: document.getElementById('newBrand').value.trim() || 'Khác',
+          manu: document.getElementById('newManu').value.trim(),
+          name,
+          weight,
+          price,
+          imp: impRaw === '' ? null : Number(impRaw),
+          updatedAt: getNowStr()
+        }));
+
+        document.getElementById('newName').value = '';
+        document.getElementById('newWeight').value = '';
+        document.getElementById('newPrice').value = '';
+        document.getElementById('newImp').value = '';
+        toggleAddPanel();
+
+        saveLocalData();
+        initBrands();
+        renderTable();
+        setStatus(`➕ Đã thêm "${name}" — Bấm "☁️ Lưu Online (Sheet)" để lưu lên đám mây`, 'waiting');
+      }
+
+      function renderTable() {
+        const filterSup = document.getElementById('filterSup').value;
+        const filterCat = document.getElementById('filterCat').value;
+        const filterBrand = document.getElementById('filterBrand').value;
+        const search = document.getElementById('searchInput').value.trim().toLowerCase();
+
+        const tbody = document.getElementById('tableBody');
+        const rows = [];
+
+        allData.forEach((r, idx) => {
+          if (filterSup && r.sup !== filterSup) return;
+          if (filterCat && r.cat !== filterCat) return;
+          if (filterBrand && r.brand !== filterBrand) return;
+          if (search) {
+            const hay = `${r.name} ${r.brand} ${r.manu}`.toLowerCase();
+            if (!hay.includes(search)) return;
+          }
+
+          const unitPrice = r.weight > 0 ? (r.price / r.weight) * 100 : 0;
+          const w70 = r.price * 0.7;
+          const w80 = r.price * 0.8;
+          const u70 = unitPrice * 0.7;
+          const u80 = unitPrice * 0.8;
+          const searchUrl = escapeHtml(buildSearchUrl(r.sup, r.name, r.brand));
+          const impVal = r.imp === null || r.imp === undefined || !Number.isFinite(r.imp) ? '' : r.imp;
+
+          rows.push(`
+            <tr>
+              <td><a href="${searchUrl}" target="_blank" rel="noopener noreferrer" class="btn-web" title="Xem giá online tại ${escapeHtml(r.sup)}">🔍 Web</a></td>
+              <td>${escapeHtml(r.sup)}</td>
+              <td>${escapeHtml(r.cat)}</td>
+              <td><strong>${escapeHtml(r.brand)}</strong></td>
+              <td title="NSX: ${escapeHtml(r.manu || 'N/A')}">${escapeHtml(r.name)}</td>
+              <td><input class="cell-inp gram-inp" type="number" min="1" value="${r.weight}" onchange="updateField(${idx}, 'weight', this.value)"></td>
+              <td><input class="cell-inp price-inp" type="number" min="0" step="100" value="${r.price}" onchange="updateField(${idx}, 'price', this.value)"></td>
+              <td class="u-price">${formatNumber(unitPrice)}</td>
+              <td><input class="cell-inp imp-inp" type="number" min="0" step="100" placeholder="Giá nhập..." value="${impVal}" onchange="updateField(${idx}, 'imp', this.value)"></td>
+              <td>${formatNumber(w70)} – ${formatNumber(w80)}</td>
+              <td class="s-price">${formatNumber(u70)} – ${formatNumber(u80)}</td>
+              <td class="badge-time">${escapeHtml(r.updatedAt || '—')}</td>
+              <td><button class="act-btn btn-del" onclick="deleteRow(${idx})" title="Xóa dòng">✕</button></td>
+            </tr>
+          `);
+        });
+
+        tbody.innerHTML = rows.length
+          ? rows.join('')
+          : '<tr><td colspan="13" class="empty">Không tìm thấy sản phẩm phù hợp</td></tr>';
+      }
+
+      function exportCSV() {
+        const header = 'Siêu thị,Danh mục,Thương hiệu,NSX,Tên SP,Gram,Giá lẻ,/100g,Giá nhập,Sỉ 70%,Sỉ 80%,Sỉ 70% /100g,Sỉ 80% /100g,Cập nhật';
+        const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+        const lines = allData.map(r => {
+          const unitPrice = r.weight > 0 ? (r.price / r.weight) * 100 : 0;
+          const impOut = r.imp === null || r.imp === undefined ? '' : r.imp;
+          return [
+            esc(r.sup), esc(r.cat), esc(r.brand), esc(r.manu), esc(r.name),
+            r.weight, r.price, Math.round(unitPrice), impOut,
+            Math.round(r.price * 0.7), Math.round(r.price * 0.8),
+            Math.round(unitPrice * 0.7), Math.round(unitPrice * 0.8),
+            esc(r.updatedAt)
+          ].join(',');
+        });
+
+        const blob = new Blob(['\uFEFF' + header + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Bao_Cao_Gia_${new Date().toLocaleDateString('vi-VN').replace(/\//g, '-')}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function togglePrompt() {
+        const el = document.getElementById('promptText');
+        if (!el) return;
+        el.style.display = el.style.display === 'block' ? 'none' : 'block';
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const savedUrl =
+          localStorage.getItem(LS_URL_V9) ||
+          localStorage.getItem(LS_URL_V8) ||
+          APPS_SCRIPT_URL;
+        const apiInput = document.getElementById('apiUrl');
+        if (apiInput) apiInput.value = savedUrl;
+        loadData();
+      });
+    </script>
+  </body>
+</html>
